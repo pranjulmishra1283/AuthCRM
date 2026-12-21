@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AuthCRM | Sales pipeline</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f6fa;color:#172342;font:15px system-ui}main,header div{width:min(1120px,92%);margin:auto}header{background:#172342;color:white}header div,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}header div{padding:20px 0;font-size:21px}small,label{font-size:13px}header small{color:#ced6ef}h1{font-size:clamp(28px,4vw,42px);letter-spacing:-1.6px;margin:36px 0 24px}button,input,select{font:inherit;padding:10px 14px;background:white;border:1px solid #ccd3e2;border-radius:8px;color:inherit}button,select{cursor:pointer}button:hover{filter:brightness(.93)}.primary{background:#5045ce;color:white;border:none;font-weight:600;padding:13px 20px}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}article,section,dialog{padding:21px;border:1px solid #dce1ed;background:white;border-radius:15px}article b{display:block;font-size:27px;margin-top:8px}article{color:#525f78}article b{color:#172342}article:last-child b{color:#087658}section{margin-top:26px;padding:15px;background:#e9edf5;border:none}h2{font-size:16px;margin:4px 0 18px;border-left:4px solid #7286ae;padding-left:10px}section:nth-child(2) h2{border-color:#e59426}section:last-child h2{border-color:#129b76}.card{background:white;border-radius:11px;padding:17px;margin-top:12px;overflow-wrap:anywhere;box-shadow:0 2px 4px #1624420a}.card strong{font-size:17px}.card p{color:#52607a}.card button,select{font-size:13px;padding:7px 9px}.card button{border:none;color:#a63747}dialog{width:min(400px,94%);color:inherit}dialog::backdrop{background:#15204477}input{display:block;width:100%;margin:6px 0 18px}footer{padding:25px 0;color:#586580}#error{color:#a22}@media(max-width:760px){.grid{grid-template-columns:1fr;gap:10px}section{margin-top:8px}article{display:flex;align-items:center;justify-content:space-between;padding:14px}article b{font-size:20px;margin:0}h1{margin:20px 0}.row{margin-bottom:10px}}
+</style>
+<header><div><b>◩ &nbsp;AuthCRM</b><small>Sales workspace</small></div></header>
+<main><div class="row"><h1>Sales pipeline</h1><button class="primary" id="add">＋ New deal</button></div>
+<div id="stats" class="grid" aria-live="polite"></div><p id="error" role="alert"></p><div id="board" class="grid"></div>
+<footer id="note"></footer></main>
+<dialog><form><h2>New lead</h2><label>Company<input name="company" required maxlength="50" pattern=".*\S.*"></label><label>Value in rupees<input name="amount" type="number" required min="1" max="99999999"></label><div class="row"><button type="button" id="cancel">Cancel</button><button class="primary">Add deal</button></div></form></dialog>
+<script>
+const local = false;
+const stages=['Lead','Proposal','Won'], key='authcrm.v1';
+const $=s=>document.querySelector(s), dialog=$('dialog'), form=$('form');
+let deals=JSON.parse(local && localStorage.getItem(key) || 'null') || Object.fromEntries(
+ [['Northstar Labs',85000,'Lead'],['Paper Kite',48000,'Lead'],['Orbit Studio',120000,'Proposal'],['Fern Works',64000,'Won']]
+ .map(([company,amount,stage])=>[crypto.randomUUID(),{company,amount,stage}]));
+const money=n=>'₹'+n.toLocaleString('en-IN');
+function draw(){
+ const all=Object.values(deals),sum=a=>money(a.reduce((n,d)=>n+d.amount,0));
+ $('#stats').innerHTML=[['Open pipeline',sum(all.filter(d=>d.stage!='Won'))],['Total deals',all.length],['Won revenue',sum(all.filter(d=>d.stage=='Won'))]].map(([k,v])=>'<article>'+k+'<b>'+v+'</b></article>').join('');
+ $('#board').replaceChildren();
+ for(const stage of stages){
+  const col=document.createElement('section'),items=Object.entries(deals).filter(([,d])=>d.stage===stage);
+  col.innerHTML='<h2>'+stage+' · '+items.length+'</h2>'+(items.length?'':'No deals here yet');
+  for(const [id,d] of items){
+   const el=document.createElement('div');el.className='card';
+   el.innerHTML='<strong></strong><p>'+money(d.amount)+'</p><div class="row"><select></select><button>Remove</button></div>';
+   el.querySelector('strong').textContent=d.company;
+   const select=el.querySelector('select'); select.setAttribute('aria-label','Stage for '+d.company);
+   stages.forEach(s=>select.add(new Option(s,s,false,s===stage)));
+   select.onchange=()=>change('PATCH',id,{stage:select.value});
+   el.querySelector('button').onclick=()=>{if(confirm('Remove '+d.company+'?'))change('DELETE',id)};
+   col.append(el);
+  }
+  $('#board').append(col);
+ }
+}
+async function change(method='GET',id='',body){
+ $('#error').textContent='';
+ try{
+  if(local){
+   if(method==='POST') deals[crypto.randomUUID()]=body;
+   if(method==='PATCH') deals[id].stage=body.stage;
+   if(method==='DELETE') delete deals[id];
+   localStorage.setItem(key,JSON.stringify(deals));
+  }else{
+   const url='/api/deals';
+   if(method!=='GET'){
+    const result=await fetch(url+(id?'/'+id:'')+(method==='PATCH'?'?stage='+body.stage:''),{method,headers:{'Content-Type':'application/json'},body:method==='POST'?JSON.stringify(body):undefined});
+    if(!result.ok)throw Error();
+   }
+   const response=await fetch(url);if(!response.ok)throw Error();
+   deals=await response.json();
+  }
+  draw();return true;
+ }catch{if(local||method!=='GET')draw();$('#error').textContent='Could not sync deals. Reload and check your changes.';return false}
+}
+$('#note').textContent=local?'Interactive demo · Changes stay in this browser. Use sample data only.':'Session demo · Changes expire when the server session ends.';
+$('#add').onclick=()=>dialog.showModal();$('#cancel').onclick=()=>dialog.close();
+form.onsubmit=async e=>{e.preventDefault();const data=new FormData(form);const btn=form.querySelector('.primary');btn.disabled=true;
+ const ok=await change('POST','',{company:data.get('company').trim(),amount:Number(data.get('amount')),stage:'Lead'});
+ btn.disabled=false;dialog.close();if(ok)form.reset()};
+change();
+</script></html>
