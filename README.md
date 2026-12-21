@@ -1,10 +1,12 @@
 # AuthCRM · Sales pipeline
 
-[Try the interactive demo](https://authcrm-pranjul.cherishedbulb128.chatgpt.site) · [Java test runs](../../actions)
+[Try the live Spring Boot demo](https://authcrm-pranjul.onrender.com) · [Java test runs](../../actions)
 
 Track a lead from first contact to a won deal. Add a company and a whole-rupee quote, change its stage, and watch the open pipeline and won revenue recalculate. Remove a deal to see the totals adjust.
 
-**Demo scope** — The public demo uses sample data and browser storage. The Spring Boot version in this repository uses the REST API and isolates data by HTTP session. Refreshing preserves the session, while a server restart clears it. Neither version implements user accounts. Use fictional data only.
+**Try it** — Add a ₹50,000 lead, move it to Won, then refresh. With the sample data, won revenue rises from ₹64,000 to ₹1,14,000.
+
+**Hosting and data** — Render runs the Java 21 application in Docker. The first visit after inactivity can take about a minute. Spring Boot serves the frontend and REST API together. Each visitor gets a separate HTTP session. Changes survive a refresh and expire with the session or server restart. There are no user accounts or permanent storage. Use fictional data only.
 
 ## Run locally
 
